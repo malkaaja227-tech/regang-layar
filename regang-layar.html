@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regang Layar</title>
+<style>
+body{margin:0;background:#111;color:#fff;font:15px system-ui,sans-serif;text-align:center;padding:12px}
+canvas{max-width:100%;max-height:55vh;background:#000;border-radius:10px;touch-action:none}
+label{display:flex;gap:8px;align-items:center;max-width:420px;margin:8px auto}
+label span{width:90px;text-align:left}input[type=range]{flex:1}
+button,.pick{display:inline-block;margin:5px;padding:11px 16px;border:0;border-radius:8px;background:#fe2c55;color:#fff;font:inherit}
+button:disabled{opacity:.4}a{color:#6cf}
+body{background:radial-gradient(circle at 50% -10%,#3a1150,#0b0b14 60%) fixed}
+h3{font-size:24px;margin:6px;background:linear-gradient(90deg,#25f4ee,#fe2c55);-webkit-background-clip:text;color:transparent}
+canvas{max-width:100%;box-shadow:0 0 0 2px #25f4ee,0 0 24px #fe2c5588}
+#menu{display:flex;gap:10px;overflow-x:auto;padding:12px 4px;scroll-snap-type:x mandatory}
+#menu button{flex:0 0 92px;margin:0;padding:10px 4px;background:#ffffff12;border:2px solid transparent;border-radius:18px;scroll-snap-align:center;font-size:12px}
+#menu button.on{border-color:var(--c);box-shadow:0 0 14px var(--c);background:#ffffff24;transform:translateY(-4px)}
+#menu i{display:block;margin:0 auto 6px;border-radius:4px;background:var(--c)}
+#menu div{height:40px;display:flex;align-items:center}
+#menu small{display:block;color:#aaa;font-size:10px}
+.bar button,.pick{border-radius:30px;background:linear-gradient(90deg,#fe2c55,#a12cfe)}
+input[type=range]{accent-color:#25f4ee}
+</style></head><body>
+<h3>Regang Layar</h3>
+<label class="pick" style="justify-content:center">Pilih video / gambar<input id="file" type="file" accept="video/*,image/*" hidden></label>
+<div id="menu"></div>
+<div><canvas id="c" width="720" height="1280"></canvas></div>
+<label><span>Tinggi</span><input id="sy" type="range" min="50" max="300" value="160"><b></b></label>
+<label><span>Lebar</span><input id="sx" type="range" min="50" max="300" value="100"><b></b></label>
+<div style="font-size:13px;color:#aaa">Geser gambar di layar buat atur posisi</div>
+<div class="bar"><button id="play" disabled>▶ Play / Pause</button>
+<button id="save" disabled>⬇ Simpan hasil</button></div>
+<div id="msg"></div>
+<script>
+const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');
+let src=null,isVid=false,ox=0,oy=0,rec=null,ac=null,dest=null,url=null;
+const vid=document.createElement('video');vid.playsInline=true;vid.loop=true;
+function draw(){
+  g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);
+  if(src){
+    const w=isVid?vid.videoWidth:src.naturalWidth,h=isVid?vid.videoHeight:src.naturalHeight;
+    if(w&&h){
+      const f=Math.max(c.width/w,c.height/h),dw=w*f*$('sx').value/100,dh=h*f*$('sy').value/100;
+      g.drawImage(src,(c.width-dw)/2+ox,(c.height-dh)/2+oy,dw,dh);
+    }
+  }
+}
+function loop(){draw();requestAnimationFrame(loop)}loop();
+const presets=[
+['TikTok','9:16',1080,1920,'#fe2c55'],['YouTube','16:9',1920,1080,'#ff3b30'],['Shorts','9:16',1080,1920,'#ff7a00'],
+['IG Reels','Story 9:16',1080,1920,'#d62976'],['IG Feed','4:5',1080,1350,'#a12cfe'],['IG Kotak','1:1',1080,1080,'#ffcc00'],
+['FB Feed','4:5',1080,1350,'#1877f2'],['FB Video','16:9',1280,720,'#3b9bff'],['WA Status','9:16',720,1280,'#25d366'],['X / Twitter','16:9',1600,900,'#25f4ee']];
+presets.forEach((p,n)=>{const [name,ratio,w,h,col]=p,b=document.createElement('button'),k=38/Math.max(w,h);
+  b.style.setProperty('--c',col);
+  b.innerHTML=`<div><i style="width:${w*k}px;height:${h*k}px"></i></div>${name}<small>${ratio}</small><small>${w}×${h}</small>`;
+  b.onclick=()=>{if(rec)return;c.width=w;c.height=h;ox=oy=0;[...$('menu').children].forEach(x=>x.classList.toggle('on',x===b))};
+  $('menu').append(b);if(!n)b.click()});
+function labels(){for(const i of ['sx','sy'])$(i).nextElementSibling.textContent=$(i).value+'%'}
+$('sx').oninput=$('sy').oninput=labels;labels();
+$('file').onchange=e=>{
+  const f=e.target.files[0];if(!f||rec)return;
+  if(url)URL.revokeObjectURL(url);
+  url=URL.createObjectURL(f);ox=oy=0;vid.pause();$('msg').textContent='';
+  isVid=f.type.startsWith('video');
+  if(isVid){src=vid;vid.src=url;vid.play().catch(()=>{})}
+  else{const im=new Image();im.onload=()=>src=im;im.src=url}
+  $('play').disabled=!isVid;$('save').disabled=false;
+};
+$('play').onclick=()=>vid.paused?vid.play():vid.pause();
+let last=null;
+c.onpointerdown=e=>{last=e;c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(!last)return;const k=c.width/c.clientWidth;ox+=(e.clientX-last.clientX)*k;oy+=(e.clientY-last.clientY)*k;last=e};
+c.onpointerup=c.onpointercancel=()=>last=null;
+function done(blob,name){
+  const u=URL.createObjectURL(blob);
+  $('msg').innerHTML='';const a=document.createElement('a');a.href=u;a.download=name;a.textContent='Unduh '+name;$('msg').append(a);a.click();
+}
+$('save').onclick=async()=>{
+  if(!isVid){draw();c.toBlob(b=>done(b,'regang.png'));return}
+  if(!window.MediaRecorder||!c.captureStream){$('msg').textContent='Browser ini belum bisa rekam video. Coba di Chrome.';return}
+  if(!ac){ac=new AudioContext();const s=ac.createMediaElementSource(vid);dest=ac.createMediaStreamDestination();s.connect(dest);s.connect(ac.destination)}
+  await ac.resume();
+  const type=['video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  const stream=c.captureStream(30);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  const parts=[];
+  vid.pause();vid.loop=false;vid.currentTime=0;
+  await new Promise(r=>vid.onseeked=r);
+  rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:c.width*c.height>1e6?10e6:6e6});
+  rec.ondataavailable=e=>parts.push(e.data);
+  rec.onstop=()=>{rec=null;vid.loop=true;$('save').disabled=$('play').disabled=$('file').disabled=false;
+    done(new Blob(parts,{type}),'regang.'+(type.includes('mp4')?'mp4':'webm'))};
+  $('save').disabled=$('play').disabled=$('file').disabled=true;
+  $('msg').textContent='Merekam... jangan tutup atau pindah aplikasi.';
+  vid.onended=()=>rec&&rec.stop();
+  rec.start();vid.play();
+};
+</script></body></html>
